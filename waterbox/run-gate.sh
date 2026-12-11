@@ -23,6 +23,8 @@
 #     same as the original
 #   - ask for its coroutines' stacks as stacks (MAP_STACK)
 #   - package deterministically
+#   - store the same state whether its steps were drawn or not (Chimera's
+#     turbo states check; with CHIMERA_ROOT)
 #
 # The game is the user's Prince of Persia 2 (the Collection CD's files), never
 # in the repository: the gate takes it from tests/roms-local (or -d <dir>).
@@ -746,6 +748,32 @@ if sh "$here/build-package.sh" -m "$mb" -o "$work/pkg1" > "$work/pkg1.log" 2>&1 
 	report "package" PASS "$(grep 'package sha1' "$work/pkg1.log"), the same twice"
 else
 	report "package" FAIL "see build/gate/pkg*.log"
+fi
+
+# ------------------------------------------------------------------ 8. Turbo
+# Chimera's Turbo seek runs steps without drawing them and stores states on the
+# way: each must be the same bytes as a state stored after the same steps drawn
+# (the picture handed out and the drawing switch are in no state). Chimera's
+# own check, on the play movie as a project; needs CHIMERA_ROOT, a Chimera
+# checkout with build/meson-linux/chimera-run
+crun="${CHIMERA_ROOT:-}/build/meson-linux/chimera-run"
+pkg="$work/pkg1/sdlpop2.chimeraCore"
+if [ -n "${CHIMERA_ROOT:-}" ] && [ -x "$crun" ] && [ -f "$pkg" ]; then
+	fw=()
+	for id in $(python3 -c "import json, sys, zipfile; print(' '.join(sorted({d['id'] for d in json.loads(zipfile.ZipFile(sys.argv[1]).read('waterbox.config'))['firmware']})))" "$pkg"); do
+		[ -f "$data/$id" ] && fw+=(--firmware "$id=$data/$id")
+	done
+	python3 "$here/tests/make-project.py" "$pkg" "$work/play.chimeraProject" 200 --movie "$here/tests/play-movie.txt" \
+		--settings '{"music":"fm","skip_title":true}' > "$work/turbo.log" 2>&1
+	"$crun" --project "$work/play.chimeraProject" "$pkg" "${fw[@]}" --check-turbo-states 50,100,200 >> "$work/turbo.log" 2>&1
+	turbo_rc=$?; turbo_same="$(grep -c ': the same' "$work/turbo.log")"
+	if [ "$turbo_rc" = 0 ] && [ "$turbo_same" = 3 ]; then
+		report "engine:turbo-states" PASS "states stored at steps 50, 100 and 200 of the play movie are the same bytes drawn or not, as a Turbo seek runs them"
+	else
+		report "engine:turbo-states" FAIL "$turbo_same of 3 the same$(sed -n 's/^turbo-states   [^:]*: /; differs: /p' "$work/turbo.log" | sort -u | head -3 | tr -d '\n') (build/gate/turbo.log)"
+	fi
+else
+	report "engine:turbo-states" SKIP "needs CHIMERA_ROOT, a Chimera checkout with build/meson-linux/chimera-run"
 fi
 
 echo

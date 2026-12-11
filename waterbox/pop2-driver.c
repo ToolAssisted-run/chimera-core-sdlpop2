@@ -150,8 +150,14 @@ static struct
 	uint64_t midi_bytes, midi_hash; /* what the MT-32 was sent, with its times (the gate's) */
 	int audio_n;                   /* stereo frames in audio */
 	int16_t audio[2 * POP2_AUDIO_MAX_SAMPLES];
-	uint32_t video[POP2_VIDEO_WIDTH * POP2_VIDEO_HEIGHT];
 } g;
+
+/* The picture handed out, as BGRA, is in no savestate (ECL_INVISIBLE).
+ * Chimera's Turbo seek runs steps without converting it and stores states on
+ * the way; a state must be the same bytes whether its steps were drawn or
+ * not. It is only output: pop2drv_frame writes it whole from the game's
+ * screen on every step drawn, and nothing reads it back. */
+ECL_INVISIBLE static uint32_t g_video[POP2_VIDEO_WIDTH * POP2_VIDEO_HEIGHT];
 
 /* ------------------------------------------------------ what the host would be */
 
@@ -688,12 +694,12 @@ void pop2drv_frame(int render)
 			const uint32_t r = (uint32_t)((c[0] & 63) << 2 | (c[0] & 63) >> 4);
 			const uint32_t gr = (uint32_t)((c[1] & 63) << 2 | (c[1] & 63) >> 4);
 			const uint32_t b = (uint32_t)((c[2] & 63) << 2 | (c[2] & 63) >> 4);
-			g.video[i] = 0xFF000000u | r << 16 | gr << 8 | b;
+			g_video[i] = 0xFF000000u | r << 16 | gr << 8 | b;
 		}
 	}
 }
 
-const uint32_t *pop2drv_video(void) { return g.video; }
+const uint32_t *pop2drv_video(void) { return g_video; }
 
 const int16_t *pop2drv_audio(int *samples)
 {

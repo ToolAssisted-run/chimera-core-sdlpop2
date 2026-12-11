@@ -240,6 +240,14 @@ speaker, the three releases, the commands, the cheats, the in-game time, the
 refusals, that the coroutines' stacks are asked for as stacks (`MAP_STACK`)
 and that the package is the same twice.
 
+With `CHIMERA_ROOT` set to a Chimera checkout with `build/meson-linux/chimera-run`
+built, it also runs Chimera's turbo states check (`engine:turbo-states`):
+Chimera's Turbo seek runs steps without drawing them and stores states on
+the way, and a state stored at steps 50, 100 and 200 of the play movie must
+be the same bytes whether the steps before it were drawn or not. The
+picture handed out and the drawing switch are in no state for this
+(`ECL_INVISIBLE`). Without `CHIMERA_ROOT` the leg says SKIP.
+
 The MT-32's sound is held to the sandbox, not to the native reference. Munt
 builds its tables in floating point, and glibc's libm and musl's round
 differently. The bytes the MT-32 is sent, with their times, are compared.
